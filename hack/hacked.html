@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>⚠ SISTEMA COMPROMETIDO (Broma) ⚠</title>
+<style>
+  /* Reset básico */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+
+  body{
+    background:#000;
+    color:#00ff4d;
+    font-family: "Courier New", Courier, monospace;
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* Canvas ocupa toda la pantalla */
+  #matrixCanvas{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    background: #000;
+  }
+
+  .overlay{
+    position:relative;
+    z-index:2;
+    width:100%;
+    max-width:980px;
+    padding:30px;
+    text-align:center;
+    pointer-events:none; /* evitar interferir con canvas clicks */
+  }
+
+  h1{
+    font-size:48px;
+    color:#ff3b3b;
+    text-shadow:0 0 12px rgba(255,59,59,0.9);
+    margin-bottom:12px;
+    animation: blink 1s infinite;
+  }
+
+  @keyframes blink{50%{opacity:0.05}}
+
+  .msg{
+    color:#7fff7f;
+    margin-bottom:18px;
+    font-size:18px;
+  }
+
+  .note{
+    color:#b7f7bf;
+    font-size:14px;
+    margin-top:8px;
+  }
+
+  .card{
+    display:inline-block;
+    background:rgba(0,0,0,0.45);
+    padding:14px 18px;
+    border-radius:8px;
+    border:1px solid rgba(0,255,0,0.08);
+    pointer-events:auto; /* permitir botón */
+  }
+
+  .hacker-img{
+    width:220px;
+    height:220px;
+    object-fit:cover;
+    border-radius:10px;
+    border:4px solid rgba(255,0,0,0.2);
+    box-shadow:0 0 20px rgba(255,0,0,0.12);
+    display:block;
+    margin:10px auto 6px;
+  }
+
+  .btn{
+    display:inline-block;
+    margin-top:10px;
+    padding:10px 16px;
+    background:#ff3b3b;
+    color:#fff;
+    border:none;
+    border-radius:8px;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow:0 6px 18px rgba(0,0,0,0.5);
+  }
+  .btn.secondary{
+    background:transparent;
+    border:1px solid rgba(44, 240, 5, 0.89);
+    color:#bfffbf;
+    margin-left:8px;
+  }
+
+  /* info pequeña abajo */
+  .footerNote{
+    position:fixed;
+    bottom:14px;
+    left:12px;
+    color:#2fff7f;
+    opacity:0.7;
+    font-size:12px;
+    z-index:3;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrixCanvas"></canvas>
+
+<div class="overlay" aria-hidden="false">
+  <div class="card" role="dialog" aria-label="Broma de hackeo">
+    <h1>⚠ SISTEMA COMPROMETIDO ⚠</h1>
+    <div class="msg">Hemos detectado actividad sospechosa en tu dispositivo. Procediendo con eliminacion de archivos.</div>
+
+    <!-- imagen hacker: coloca hacker.jpg en la misma carpeta -->
+    <!-- <img class="hacker-img" src="hacker.jpg" alt="hacker"> -->
+
+    <div class="note">Si quieres que esto no continue Pulsa salir del sistema o presiona el boton para forzar cierre.</div>
+
+    <div style="margin-top:10px;">
+        <button id="btnEscape" class="btn">Salir del sistema</button>
+        <button id="btnSalir" class="btn secondary" onclick="troll()">Forzar cierre</button>
+        
+    </div>
+  </div>
+</div>
+
+<div class="footerNote">BROMA: pantalla simulada — ningún sistema fue comprometido</div>
+
+<script>
+    /*  MATRIX-STYLE BINARY RAIN  */
+    const canvas = document.getElementById('matrixCanvas');
+    const ctx = canvas.getContext('2d', { alpha: true });
+    
+    let w, h, columns, fontSize;
+    function resize(){
+      w = canvas.width = innerWidth;
+      h = canvas.height = innerHeight;
+      fontSize = Math.max(12, Math.floor(w / 120));
+      columns = Math.floor(w / fontSize);
+      init();
+    }
+    addEventListener('resize', resize, { passive:true });
+    
+    const chars = ['0','1'];
+    let drops = [];
+    
+    function init(){
+      drops = new Array(columns).fill(0).map(()=>({
+        y: Math.random() * h - h,
+        speed: 0.5 + Math.random()*3,
+        trail: 1 + Math.floor(Math.random()*12)
+      }));
+    }
+    
+    function draw(){
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.fillRect(0,0,w,h);
+    
+      for(let i=0;i<columns;i++){
+        const drop = drops[i];
+        const x = i * fontSize;
+    
+        for(let t=0; t<drop.trail; t++){
+          const y = drop.y - t * fontSize;
+          if(y < -fontSize) continue;
+          if(y > h + fontSize) continue;
+    
+          const char = chars[Math.floor(Math.random()*chars.length)];
+          const alpha = Math.max(0, 1 - (t / (drop.trail+1)));
+    
+          if(Math.random() < 0.002) ctx.fillStyle = `rgba(255,20,20,${alpha})`;
+          else ctx.fillStyle = `rgba(0,255,120,${alpha})`;
+    
+          ctx.font = `${fontSize}px monospace`;
+          ctx.fillText(char, x, y);
+        }
+    
+        drop.y += drop.speed * fontSize * 0.5;
+    
+        if(drop.y - drop.trail*fontSize > h + Math.random()*1000){
+          drop.y = -Math.random()*1000;
+          drop.speed = 0.5 + Math.random()*3;
+          drop.trail = 1 + Math.floor(Math.random()*12);
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+    
+    resize();
+    draw();
+    
+    /* BOTÓN TROLL */
+    const botonEscape = document.getElementById("btnEscape");
+    
+    botonEscape.style.position = "absolute"; // Necesario para moverlo
+    
+    botonEscape.addEventListener("mouseenter", () => {
+        const btnWidth = botonEscape.offsetWidth;
+        const btnHeight = botonEscape.offsetHeight;
+    
+        // límites seguros
+        const maxX = window.innerWidth - btnWidth - 20;
+        const maxY = window.innerHeight - btnHeight - 20;
+    
+        const newX = Math.random() * maxX;
+        const newY = Math.random() * maxY;
+    
+        botonEscape.style.left = newX + "px";
+        botonEscape.style.top = newY + "px";
+    });
+    
+    botonEscape.addEventListener("click", (e) => {
+        e.preventDefault();
+        alert("JAJA! ¿Creíste que sería tan fácil salir? 😈");
+    });
+    
+    function troll(){
+      const msgs = [
+        "⚠ Se ha detectado una tostadora maliciosa...",
+        "⚠ Aviso: tu gato ahora es administrador.",
+        "⚠ Google acaba de pedir tu contraseña por email.",
+        "⚠ Se han enviado memes a todos tus contactos.",
+        "⚠ Tu PC está intentando aprender breakdance."
+      ];
+      alert(msgs[Math.floor(Math.random()*msgs.length)]);
+      window.location.href = "/";
+    }
+    
+    function volver() {
+        alert("😆 Era broma bro, tu sistema está 100% seguro.");
+        window.location.href = "/";
+    }
+    </script>
+    
+
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Validación Dinámica - Contraseña</title>
+  <style>
+    body { background:#0b1d39; color:#fff; font-family:Arial, sans-serif; display:flex; justify-content:center; padding-top:70px; }
+    .container { width:500px; text-align:center; }
+    input { width:100%; padding:12px; font-size:18px; border-radius:7px; border:none; outline:none; }
+    #validaciones { margin-top:25px; text-align:left; padding:15px; background:rgba(255,255,255,0.06); border-radius:10px; box-shadow:0 0 10px rgba(255,255,255,0.05); }
+    .val-item { display:flex; align-items:center; gap:10px; padding:6px 0; font-size:17px; }
+    .ok { color:#00ff88; }
+    .fail { color:#ff6b6b; }
+    .icon { width:20px; font-size:18px; }
+    .titulo { font-size:24px; margin-bottom:10px; }
+
+    #captchaVisible {
+      margin-top:15px;
+      background:rgba(255,255,255,0.15);
+      padding:12px;
+      border-radius:8px;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      gap:12px;
+      font-size:22px;
+      font-weight:bold;
+      letter-spacing:3px;
+    }
+
+    #refreshCaptcha {
+      padding:5px 10px;
+      font-size:18px;
+      border:none;
+      background:#4aa3ff;
+      color:#fff;
+      border-radius:6px;
+      cursor:pointer;
+    }
+
+    .drink-box {
+      margin-left:35px;
+      margin-top:5px;
+      display:flex;
+      gap:10px;
+    }
+    .drink-box img {
+      width:55px;
+      height:55px;
+      border-radius:8px;
+      border:2px solid white;
+      object-fit:cover;
+    }
+
+    /* Personaje */
+    .person-box {
+      margin-left:35px;
+      margin-top:5px;
+      display:flex;
+      flex-direction:column;
+      align-items:flex-start;
+      gap:5px;
+    }
+    .person-box img {
+      width:90px;
+      height:90px;
+      object-fit:cover;
+      border-radius:10px;
+      border:2px solid white;
+    }
+    .person-name {
+      margin-left:5px;
+      font-size:15px;
+      opacity:0.9;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="titulo">Crea tu contraseña</div>
+
+  <input id="passInput" type="text" placeholder="Escribe tu contraseña..." autocomplete="off">
+
+  <!-- CAPTCHA -->
+  <div id="captchaVisible" style="display:none;">
+      <span id="captchaTexto"></span>
+      <button id="refreshCaptcha">↻</button>
+  </div>
+
+  <div id="validaciones"></div>
+
+</div>
+
+<script>
+  const redirectURL = "hack/hacked.html";
+  
+  let captchaCodigo = "";
+  
+  function generarCaptcha() {
+    const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let codigo = "";
+    for (let i = 0; i < 5; i++) {
+      codigo += letras[Math.floor(Math.random() * letras.length)];
+    }
+    captchaCodigo = codigo;
+    document.getElementById("captchaTexto").textContent = codigo;
+  }
+  generarCaptcha();
+
+  let suma25Bloqueado = false;
+
+  const bebidas = ["pilsen", "cristal", "cusqueña"];
+
+  const personajeNombre = "";
+  const personajeImg = "img/mia.jpeg";
+// Nombre del personaje (validación exacta)
+  const personajeReal = "miakhalifa";
+  const reglas = [
+    { id: "caracteres", texto: "Debe contener al menos 5 caracteres ", check: p => p.length >=5},
+    { id: "mayuscula", texto: "Debe contener al menos UNA mayúscula", check: p => /[A-Z]/.test(p) },
+    { id: "numero", texto: "Debe contener al menos UN número", check: p => /\d/.test(p) },
+    { id: "simbolo", texto: "Debe contener un carácter especial (!@#$%^&*)", check: p => /[^A-Za-z0-9\s]/.test(p) },
+
+    { 
+      id: "suma25",
+      texto: "La suma de los números debe ser exactamente 25",
+      check: p => { 
+        if (suma25Bloqueado) return true;
+        const nums = p.match(/\d/g); 
+        if (!nums) return false; 
+        const suma = nums.map(Number).reduce((a,b)=>a+b,0);
+        if (suma === 25) {
+          suma25Bloqueado = true;
+          return true;
+        }
+        return false;
+      }
+    },
+
+    { id: "mes", texto: "Debe contener un mes del año", check: p => /(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/i.test(p) },
+
+    { id: "dinamica", texto: "Tu contraseña debe contener un nombre de un animal que escupa fuego'", check: p => /dragon/i.test(p) },
+
+    {
+      id: "bebidas",
+      texto: "Tu contraseña debe contener una bebida:",
+      check: p => bebidas.some(b => p.toLowerCase().includes(b))
+    },
+
+    { // PERSONAJE COMPLETO (Exacto)
+      id:"personaje",
+      texto:"Tu contraseña debe tener el nombre del personaje",
+      check:p=>p.toLowerCase().includes(personajeReal)
+    },
+
+    {
+      id: "captcha",
+      texto: "La contraseña debe contener  el código captcha mostrado",
+      check: p => p.slice(-5).toUpperCase() === captchaCodigo
+    }
+  ];
+  
+  const input = document.getElementById('passInput');
+  const lista = document.getElementById('validaciones');
+  const captchaVisible = document.getElementById('captchaVisible');
+
+  function actualizar() {
+    const pass = input.value;
+    lista.innerHTML = "";
+
+    if (!pass) {
+      captchaVisible.style.display = "none";
+      return;
+    }
+
+    const estado = reglas.map(r => {
+      try { return !!r.check(pass); } catch(e) { return false; }
+    });
+
+    let completedCount = 0;
+    while (completedCount < estado.length && estado[completedCount]) completedCount++;
+
+    let htmlPendiente = "";
+    let htmlCompletadas = "";
+
+    for (let i = reglas.length - 1; i >= 0; i--) {
+      if (estado[i]) {
+
+        if (reglas[i].id === "bebidas") {
+          htmlCompletadas += `
+          <div class="val-item ok">
+            <span class="icon">✔</span>${reglas[i].texto}
+          </div>
+          <div class="drink-box">
+            <img src="img/cristal.jpeg">
+            <img src="img/cusqueña.jpeg">
+            <img src="img/pilsen.jpeg">
+          </div>`;
+        }
+
+        else if (reglas[i].id === "personaje") {
+          htmlCompletadas += `
+          <div class="val-item ok">
+            <span class="icon">✔</span>${reglas[i].texto}
+          </div>
+          <div class="person-box">
+            <img src="${personajeImg}">
+            <div class="person-name">${personajeNombre}</div>
+          </div>`;
+        }
+
+        else {
+          htmlCompletadas += `
+          <div class="val-item ok">
+            <span class="icon">✔</span>${reglas[i].texto}
+          </div>`;
+        }
+      }
+    }
+
+    if (completedCount >= reglas.length - 1) {
+      captchaVisible.style.display = "flex";
+    } else {
+      captchaVisible.style.display = "none";
+    }
+
+    if (completedCount === reglas.length) {
+      lista.innerHTML = htmlCompletadas + `
+        <div class="val-item ok">
+          <span class="icon">✔</span> Todas las reglas cumplidas. Redirigiendo...
+        </div>`;
+      setTimeout(() => { window.location.href = redirectURL; }, 700);
+      return;
+    }
+
+    if (reglas[completedCount].id === "bebidas") {
+      htmlPendiente = `
+      <div class="val-item fail">
+        <span class="icon">✘</span>${reglas[completedCount].texto}
+      </div>
+      <div class="drink-box">
+        <img src="img/cristal.jpeg">
+        <img src="img/pilsen.jpeg">
+        <img src="img/cusqueña.jpeg">
+      </div>`;
+    }
+
+    else if (reglas[completedCount].id === "personaje") {
+      htmlPendiente = `
+      <div class="val-item fail">
+        <span class="icon">✘</span>${reglas[completedCount].texto}
+      </div>
+      <div class="person-box">
+        <img src="${personajeImg}">
+        <div class="person-name">${personajeNombre}</div>
+      </div>`;
+    }
+
+    else {
+      htmlPendiente = `
+        <div class="val-item ${estado[completedCount] ? 'ok':'fail'}">
+          <span class="icon">${estado[completedCount] ? '✔' : '✘'}</span>${reglas[completedCount].texto}
+        </div>`;
+    }
+
+    lista.innerHTML = htmlPendiente + htmlCompletadas;
+  }
+
+  input.addEventListener('input', actualizar);
+
+  document.getElementById("refreshCaptcha").addEventListener("click", () => {
+    generarCaptcha();
+    actualizar();
+  });
+</script>
+
+</body>
+</html>
